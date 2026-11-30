@@ -28,7 +28,7 @@ npm install -g @trawlme/cli
 And be authenticated. Auth paths:
 
 1. **Interactive** — `trawl login` (prompts email/password, stores JWT via `conf`; on macOS that's `~/Library/Preferences/trawl-cli-nodejs/`, **not** `~/.config/trawl-cli/` — Conf's `env-paths` dependency hardcodes `Library/Preferences` and ignores XDG. Override the location with `TRAWL_CONFIG_DIR`.)
-1a. **API key (recommended for an agent)** — `export TRAWL_API_KEY=trawl_xxx`. A `trawl_*` key is created in the Trawl dashboard, sent as `Authorization: Bearer`, scoped and revocable on its own, and wins over `TRAWL_TOKEN` when both are set. It works on the Core commands (`create`/`list`/`get`/`data`/`runs`/`run-info`/`run`/`trigger`/`ping`) plus `scraps doctor`/`autofix`/`account status`; `whoami`, `scraps update`/`delete`/`banner`/`snapshot`/`watch` and `scraps account set`/`delete`/`clear-session`/`session …` stay JWT-only (exit `3`, kind `auth`, under a key).
+1a. **API key (recommended for an agent)** — `export TRAWL_API_KEY=trawl_xxx`. A `trawl_*` key is created in the Trawl dashboard, sent as `Authorization: Bearer`, scoped and revocable on its own, and wins over `TRAWL_TOKEN` when both are set. It works on the Core commands (`create`/`list`/`get`/`data`/`runs`/`run-info`/`run`/`trigger`/`ping`, including the `--watch` flag on `run`/`trigger`) plus `scraps doctor`/`autofix`/`account status`; `whoami`, `scraps update`/`delete`/`banner`/`snapshot`/`watch` and `scraps account set`/`delete`/`clear-session`/`session …` stay JWT-only (exit `3`, kind `auth`, under a key).
 2. **Env var** — `export TRAWL_TOKEN=<jwt>` (a human session JWT: expiring, full-privilege; overrides stored token, ideal for CI; `trawl token` also resolves it — see MCP bridge below)
 3. **Token flag** — `trawl login --token <jwt>`
 4. **Email/password flags** — `trawl login -e <email> -p <password>` (non-interactive; `-p` on the command line is visible in process list/shell history — CI only, prefer the interactive password prompt otherwise)
@@ -214,7 +214,7 @@ For per-scrap authentication, see the `trawl-scrap-account` skill. CLI commands:
 
 ## MCP bridge
 
-`trawl token` prints the stored session JWT to **stdout** (any advisory text, e.g. expiry, goes to stderr — safe to capture stdout alone). It is a session token, **not** the recommended agent credential: for an agent, set `TRAWL_API_KEY` (a `trawl_*` key) and send it as the Bearer instead — the MCP endpoint accepts it. `trawl token` resolves `TRAWL_TOKEN` before the stored config token, so it works headless in CI/agents without a prior `trawl login`: `TRAWL_TOKEN=<jwt> trawl token` prints straight through. A missing or expired token exits `3` with kind `auth`.
+`trawl token` prints the stored session JWT to **stdout** (any advisory text, e.g. expiry, goes to stderr — safe to capture stdout alone). That is normally a session JWT, **not** the recommended agent credential: for an agent, set `TRAWL_API_KEY` (a `trawl_*` key) and send the key as the Bearer instead — the MCP endpoint accepts a key too. `trawl token` resolves `TRAWL_TOKEN` before the stored config token, so it works headless in CI/agents without a prior `trawl login`: `TRAWL_TOKEN=<jwt> trawl token` prints straight through. A missing or expired token exits `3` with kind `auth`.
 
 The session JWT authenticates two different ways depending on the endpoint:
 

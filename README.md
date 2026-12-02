@@ -96,7 +96,7 @@ npm install -g @trawlme/cli
 trawl login   # opens the browser to sign in
 ```
 
-An agent with no terminal or browser uses an API key instead: `export TRAWL_API_KEY=trawl_xxx` (created in the Trawl dashboard).
+An agent with no terminal or browser uses an API key instead: `export TRAWL_API_KEY=trawl_xxx` (created in the Trawl dashboard). A few commands (`whoami`, `scraps update`/`delete`, …) still need a session: run them without the key after `trawl login`. The `trawl-cli` skill lists them in its auth section.
 
 ## Editing the skills
 

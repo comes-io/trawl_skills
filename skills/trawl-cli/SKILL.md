@@ -222,7 +222,7 @@ Trawl is also an MCP server at `https://api.trawl.me/api/mcp`. An AI client that
 - create from a URL + goal: `trawl_create_scrap` (paid), then `trawl_create_status` to follow it
 - check the credential: `trawl_whoami`, `trawl_health_ping`
 
-**CLI, for everything the connector does not do** (all but raw-script create need `trawl login`, not a key — see Prerequisites):
+**CLI, for everything the connector does not do** (all but raw-script create need a session JWT, not a key: `trawl login` or `TRAWL_TOKEN` — see Prerequisites):
 - edit a scrap: schedule (`--cron`), params/scenarios, alerts, autofix (`trawl scraps update <id> …`)
 - delete (`trawl scraps delete <id>`)
 - create or replace from a raw script (`trawl scraps create -r …`, `trawl scraps update <id> -r …`)

@@ -50,7 +50,7 @@ trawl skills install
 
 The CLI bundles the skills and keeps them in sync with the CLI version — every `trawl` command re-syncs a skill whose installed version drifts from the CLI's.
 
-Since `@trawlme/cli` 3.10, `trawl login` also installs any bundled skill you don't already have when run interactively — no separate `trawl skills install` needed. It prints exactly what it installed, plus the one thing you have to do yourself: **restart Claude Code**, since skills are only picked up at session start.
+Since `@trawlme/cli` 4.1, `trawl login` opens the browser to sign in (pick your organization there; the session lasts 7 days and renews itself). Since 3.10, it also installs any bundled skill you don't already have when run interactively — no separate `trawl skills install` needed. It prints exactly what it installed, plus the one thing you have to do yourself: **restart Claude Code**, since skills are only picked up at session start.
 
 ## Migrating from v0.1.x
 
@@ -93,8 +93,10 @@ The `trawl-cli` skill assumes `@trawlme/cli` is installed and the user is authen
 
 ```bash
 npm install -g @trawlme/cli
-trawl login
+trawl login   # opens the browser to sign in
 ```
+
+An agent with no terminal or browser uses an API key instead: `export TRAWL_API_KEY=trawl_xxx` (created in the Trawl dashboard).
 
 ## Editing the skills
 

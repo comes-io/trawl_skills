@@ -214,7 +214,7 @@ For per-scrap authentication, see the `trawl-scrap-account` skill. CLI commands:
 
 ## MCP bridge
 
-Trawl is also an MCP server at `https://api.trawl.me/api/mcp`. An AI client that supports connector sign-in (Claude web, Desktop, mobile, Code, and others) adds it as a connector and signs in with the Trawl account: no API key, no `trawl login`. A client without sign-in sends a `trawl_*` API key as `Authorization: Bearer`. Setup: [Add Trawl to Claude](https://trawl.me/docs/use-with-claude/add-to-claude) (sign-in), [MCP Server](https://trawl.me/docs/use-with-claude/mcp) (key, Cursor and other clients).
+Trawl is also an MCP server at `https://api.trawl.me/api/mcp`. An AI client that supports connector sign-in (for example Claude web, Desktop, mobile, Code) adds it as a connector and signs in with the Trawl account: no API key, no `trawl login`. A client without sign-in sends a `trawl_*` API key as `Authorization: Bearer`. Setup: [Add Trawl to Claude](https://trawl.me/docs/use-with-claude/add-to-claude) (sign-in), [MCP Server](https://trawl.me/docs/use-with-claude/mcp) (key, Cursor and other clients).
 
 **Connector tools, from chat** — when the connector is connected, prefer them for:
 - list and read: `trawl_list_scraps`, `trawl_get_scrap`, `trawl_get_scrap_runs`, `trawl_get_run`, `trawl_get_run_snapshot`, `trawl_scrap_latest_result`, `trawl_diagnose_scrap`
@@ -222,14 +222,14 @@ Trawl is also an MCP server at `https://api.trawl.me/api/mcp`. An AI client that
 - create from a URL + goal: `trawl_create_scrap` (paid), then `trawl_create_status` to follow it
 - check the credential: `trawl_whoami`, `trawl_health_ping`
 
-**CLI, for everything the connector does not do**:
+**CLI, for everything the connector does not do** (all but raw-script create need `trawl login`, not a key — see Prerequisites):
 - edit a scrap: schedule (`--cron`), params/scenarios, alerts, autofix (`trawl scraps update <id> …`)
 - delete (`trawl scraps delete <id>`)
 - create or replace from a raw script (`trawl scraps create -r …`, `trawl scraps update <id> -r …`)
 - login capture for a site behind a wall (`trawl scraps account session capture <id>`)
 - banner upload (`trawl scraps banner <id> -f <path>`)
 
-**Fallback, a hand-made MCP call**: `trawl token` prints the stored credential to stdout (advisory text goes to stderr; it resolves `TRAWL_TOKEN` first; missing or expired → exit `3`, kind `auth`). Send it, or a `trawl_*` key, as a Bearer:
+**Fallback, a hand-made MCP call**: `trawl token` prints the stored credential to stdout (advisory text goes to stderr; order: `TRAWL_API_KEY`, then `TRAWL_TOKEN`, then the stored login; missing or expired → exit `3`, kind `auth`). Send it, or a `trawl_*` key, as a Bearer:
 
 ```bash
 TOKEN=$(trawl token)

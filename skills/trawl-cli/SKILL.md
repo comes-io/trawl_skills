@@ -214,30 +214,32 @@ For per-scrap authentication, see the `trawl-scrap-account` skill. CLI commands:
 
 ## MCP bridge
 
-`trawl token` prints the stored session JWT to **stdout** (any advisory text, e.g. expiry, goes to stderr — safe to capture stdout alone). That is normally a session JWT, **not** the recommended agent credential: for an agent, set `TRAWL_API_KEY` (a `trawl_*` key) and send the key as the Bearer instead — the MCP endpoint accepts a key too. `trawl token` resolves `TRAWL_TOKEN` before the stored config token, so it works headless in CI/agents without a prior `trawl login`: `TRAWL_TOKEN=<jwt> trawl token` prints straight through. A missing or expired token exits `3` with kind `auth`.
+Trawl is also an MCP server at `https://api.trawl.me/api/mcp`. An AI client that supports connector sign-in (Claude web, Desktop, mobile, Code, and others) adds it as a connector and signs in with the Trawl account: no API key, no `trawl login`. A client without sign-in sends a `trawl_*` API key as `Authorization: Bearer`. Setup: [Add Trawl to Claude](https://trawl.me/docs/use-with-claude/add-to-claude) (sign-in), [MCP Server](https://trawl.me/docs/use-with-claude/mcp) (key, Cursor and other clients).
 
-The session JWT authenticates two different ways depending on the endpoint:
+**Connector tools, from chat** — when the connector is connected, prefer them for:
+- list and read: `trawl_list_scraps`, `trawl_get_scrap`, `trawl_get_scrap_runs`, `trawl_get_run`, `trawl_get_run_snapshot`, `trawl_scrap_latest_result`, `trawl_diagnose_scrap`
+- run: `trawl_trigger_scrap_run` (paid, blocks until the run ends)
+- create from a URL + goal: `trawl_create_scrap` (paid), then `trawl_create_status` to follow it
+- check the credential: `trawl_whoami`, `trawl_health_ping`
+
+**CLI, for everything the connector does not do**:
+- edit a scrap: schedule (`--cron`), params/scenarios, alerts, autofix (`trawl scraps update <id> …`)
+- delete (`trawl scraps delete <id>`)
+- create or replace from a raw script (`trawl scraps create -r …`, `trawl scraps update <id> -r …`)
+- login capture for a site behind a wall (`trawl scraps account session capture <id>`)
+- banner upload (`trawl scraps banner <id> -f <path>`)
+
+**Fallback, a hand-made MCP call**: `trawl token` prints the stored credential to stdout (advisory text goes to stderr; it resolves `TRAWL_TOKEN` first; missing or expired → exit `3`, kind `auth`). Send it, or a `trawl_*` key, as a Bearer:
 
 ```bash
 TOKEN=$(trawl token)
-
-# MCP endpoint — accepts the session JWT, or a `trawl_*` API key, as a Bearer token. This is a real,
-# runnable JSON-RPC 2.0 call (tools/list) against the Streamable HTTP
-# transport — verified end-to-end against a live server:
 curl --fail-with-body -X POST https://api.trawl.me/api/mcp \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-
-# Raw REST (/api/scraps, etc.) — the JWT strategy is COOKIE-ONLY (reads the TOKEN cookie).
-# Bearer is NOT accepted here; pass the JWT as the TOKEN cookie instead:
-curl --fail-with-body -H "Cookie: TOKEN=$TOKEN" https://api.trawl.me/api/scraps
 ```
 
-Capture `$(trawl token)` into `TOKEN` once and reuse it — inlining the substitution separately into each curl call can leave a call running with a silently empty token if the substitution fails. `--fail-with-body` makes curl exit non-zero on an HTTP error response (e.g. an empty/expired token → 401) while still printing the response body, instead of a `curl` that "succeeds" (exit 0) against an error page.
-
-`/api/mcp` only accepts `POST`. `GET` (and `DELETE`) return a JSON-RPC-shaped `405` — this server runs the stateless Streamable HTTP transport, which has no use for the SSE-resume/session-close semantics those methods exist for elsewhere in the spec. Always POST a JSON-RPC envelope. The `Accept` header must list **both** `application/json` and `text/event-stream` — the SDK transport rejects a POST with either one missing as `406 Not Acceptable` (`Client must accept both application/json and text/event-stream`), regardless of auth.
+`POST` only (`GET`/`DELETE` → `405`), and `Accept` must list both types (else `406`). Raw REST (`/api/scraps`, …) does not take a session JWT as Bearer: pass it as the `TOKEN` cookie (`-H "Cookie: TOKEN=$TOKEN"`).
 
 ## Common patterns
 

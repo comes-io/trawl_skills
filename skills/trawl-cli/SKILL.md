@@ -31,7 +31,7 @@ And be authenticated. Auth paths:
 1a. **API key (recommended for an agent)** — `export TRAWL_API_KEY=trawl_xxx`. A `trawl_*` key is created in the Trawl dashboard, sent as `Authorization: Bearer`, scoped and revocable on its own, and wins over `TRAWL_TOKEN` when both are set. It works on the Core commands (`create`/`list`/`get`/`data`/`runs`/`run-info`/`run`/`trigger`/`ping`, including the `--watch` flag on `run`/`trigger`) plus `scraps doctor`/`autofix`/`account status`; `whoami`, `scraps update`/`delete`/`banner`/`snapshot`/`watch` and `scraps account set`/`delete`/`clear-session`/`session …` stay JWT-only (exit `3`, kind `auth`, under a key). The key outranks `TRAWL_TOKEN` and the stored login, so for those commands run without it: `env -u TRAWL_API_KEY trawl scraps update …` after `trawl login`.
 2. **Env var** — `export TRAWL_TOKEN=<jwt>` (a human session JWT: expiring, full-privilege; overrides stored token, ideal for CI; `trawl token` also resolves it — see MCP bridge below)
 3. **Token flag** — `trawl login --token <jwt>`
-4. **Email/password flags** — `trawl login -e <email> -p <password>` (non-interactive; `-p` on the command line is visible in process list/shell history — CI only, prefer the interactive password prompt otherwise)
+4. **Email/password flags** — `trawl login -e <email> -p <password>` (non-interactive; `-p` on the command line is visible in process list/shell history — CI only, prefer the browser sign-in otherwise)
 
 Custom API base: `trawl login --url https://self-hosted.example.com`. Default is `https://api.trawl.me`.
 

@@ -218,7 +218,7 @@ Trawl is also an MCP server at `https://api.trawl.me/api/mcp`. An AI client that
 
 **Connector tools, from chat** — when the connector is connected, prefer them for:
 - list and read: `trawl_list_scraps`, `trawl_get_scrap`, `trawl_get_scrap_runs`, `trawl_get_run`, `trawl_get_run_snapshot`, `trawl_scrap_latest_result`, `trawl_diagnose_scrap`
-- run: `trawl_trigger_scrap_run` (paid, blocks until the run ends)
+- run: `trawl_trigger_scrap_run` (paid; answers at once with `status: "queued"`, then read `trawl_get_scrap_runs` or `trawl_scrap_latest_result`: look for a run that started after your call, `inFlight: true` = still running; `wait: true` keeps the blocking answer, and a credential without `trawl:history:read` always waits)
 - create from a URL + goal: `trawl_create_scrap` (paid), then `trawl_create_status` to follow it
 - check the credential: `trawl_whoami`, `trawl_health_ping`
 

@@ -81,6 +81,7 @@ trawl scraps list --status success
 trawl scraps list --status never           # never run
 trawl scraps list --status running         # run currently executing (status: null)
 trawl scraps list --status regression      # last run succeeded but item count regressed vs baseline
+trawl scraps list --unhealthy              # only scraps whose last 3 or more runs failed
 trawl scraps list --limit 10               # cap output client-side
 trawl scraps list --page 2                 # single-page mode (one 50-row page)
 ```
@@ -111,7 +112,7 @@ trawl scraps data <id> --json              # last run output (the scraped data)
 | Item count regressed vs baseline (`statusDetail: 'regression'`) | the **real, non-empty items** on stdout, exit `0` — plus a stderr warning pointing at `trawl scraps doctor <id>` for diagnosis. The write persisted before the regression was flagged, so treating it as a failure would hide genuine data behind a false negative |
 | Scrap has never run | error, exit `4`, kind `not_found` — "Run it first... or pass --fresh" |
 | Last run failed (`status: false`, not `empty`, not `regression`) | error, exit `1`, kind `run_failed` — points to `--errors` |
-| Payload aged out of retention (server keeps only the newest row per scrap+status bucket) — **including an aged-out regression row**, which gets this same envelope instead of fabricated items | error, exit `4`, kind `not_found` |
+| Rows no longer kept. Trawl keeps the rows of a scrap's last successful run, and what its last two failed, empty or short (`regression`) runs returned; an older run keeps its status, date and row count, but its `data` is `null` — **including an aged-out regression row**, which gets this same envelope instead of fabricated items | error, exit `4`, kind `not_found` |
 
 Never assume "no data" from an empty result without checking the exit code and `kind`.
 
@@ -127,11 +128,11 @@ trawl scraps create -t "Daily prices" -u "https://example.com/products" \
 
 Flags:
 - `-t, --title` (required) — display name
-- `-u, --url` — target URL (also exposed as `TRAWL.url` in the script)
+- `-u, --url` — target URL (required); also exposed as `TRAWL.url` in the script
 - `-d, --description` — what the scrap does (used by wizard few-shot examples + future marketplace listing)
 - `-r, --request` — the Puppeteer script body (must call `returnData(arr)`)
 - `--tier tier0..tier4` — request a starting proxy tier (see Proxy tiers below)
-- `--json` — output the full scrap object as JSON; a refused tier returns the standard error envelope + exit `1` instead (see Proxy tiers below)
+- `--json` — output the full scrap object as JSON; a refused tier returns the standard error envelope (kind `refused`) + exit `1` instead (see Proxy tiers below)
 
 For the script body, see the `trawl-scrap-design` skill.
 
@@ -145,6 +146,10 @@ trawl scraps update <id> --alert ops@example.com # email on failure
 trawl scraps update <id> --no-alert              # disable alerts
 trawl scraps update <id> --autofix               # enable AI Fix (auto-repair on failure) — @trawlme/cli@1.11.0+
 trawl scraps update <id> --no-autofix            # disable AI Fix
+trawl scraps update <id> --digest                # AI summary email on — uses AI balance on each summary; needs a prompt and a recipient (recipient: web app)
+trawl scraps update <id> --no-digest             # AI summary email off
+trawl scraps update <id> --digest-mode changes_only         # latest | changes | changes_only (no summary when nothing changed)
+trawl scraps update <id> --digest-prompt "<text>"           # prompt of the summary (empty string clears it)
 trawl scraps update <id> -p '[{"TRAWL.page":"2"}]'          # scenarios: JSON array of param sets, e.g. [{"TRAWL.<name>":"<value>"}]
 trawl scraps update <id> --params-file ./params.json        # scenarios from a file (same array shape)
 trawl scraps update <id> --tier tier2                       # request a proxy tier
@@ -159,7 +164,7 @@ trawl scraps update <id> --tier tier2 --json                # full scrap JSON, o
 - Params stored on a scrap (`-p` / `--params-file`) are **scenarios**: an array of param sets. Each scheduled, dashboard or `trawl run` run picks **one set at random** — never "the last saved set". Put everything a run needs in each set; sets are alternatives, not additions.
 - To run with your own values instead, use `trawl trigger <id> --param key=value` (repeatable). It is a one-off run: the stored scenarios are left untouched. **Since CLI 3.15.0.**
 - Rules: the first stored set defines the schema. Keys are that set's keys, `TRAWL.` prefix optional. Values are typed like the stored value: number, `true`/`false`, or string. Every key is required; blank values and unknown, duplicate or wrongly typed keys are refused with exit 2 (a number error says `must be a number`, a boolean one `must be true or false`; unknown or missing keys list the expected keys). Works with `--wait`, `--watch` and the async default.
-- A scrap without stored params takes no `--param`. A scrap that has params and is triggered without `--param` fails (422 under `--wait`; async, it is acked as queued and exits 0, then the run is dropped with no history row, and `--watch` polls until its 1380s timeout, then prints "Timed out waiting for the run to finish" and exits 1; use `--wait` to see the error).
+- A scrap without stored params takes no `--param`. On a scrap with stored params, without `--param`, one set is picked at random, like `trawl run` (CLI 4.0.8+). With an API key that lacks `trawl:scraps:read`, the CLI cannot read the sets and the run is refused (422): use a key that has this scope.
 - `--param` reads the scrap first, so an API key needs `trawl:scraps:read` besides `trawl:scraps:run`. On a scrap without a cron, `trigger` prints a stderr warning that nothing runs it unattended.
 
 ### Proxy tiers
@@ -221,6 +226,7 @@ Trawl is also an MCP server at `https://api.trawl.me/api/mcp`. An AI client that
 - run: `trawl_trigger_scrap_run` (paid; answers at once with `status: "queued"`, then read `trawl_get_scrap_runs` or `trawl_scrap_latest_result`: look for a run that started after your call, `inFlight: true` = still running; `wait: true` keeps the blocking answer, and a credential without `trawl:history:read` always waits)
 - create from a URL + goal: `trawl_create_scrap` (paid), then `trawl_create_status` to follow it
 - check the credential: `trawl_whoami`, `trawl_health_ping`
+- organization: `trawl_list_organizations`, `trawl_current_organization`, `trawl_switch_organization` (switch: session JWT only; an API key or a connector sign-in stays on one organization)
 
 **CLI, for everything the connector does not do** (all but raw-script create need a session JWT, not a key: `trawl login` or `TRAWL_TOKEN` — see Prerequisites):
 - edit a scrap: schedule (`--cron`), params/scenarios, alerts, autofix (`trawl scraps update <id> …`)
@@ -292,6 +298,9 @@ trawl scraps run <id> --watch
 - `trawl scraps banner <id> -f <path>` — upload a banner image (png/jpg/jpeg/webp) for a scrap; see the `trawl-scrap-banner` skill for the full generate + upload pipeline. Any other extension is a usage error, exit `2` (e.g. `Unsupported image type ".gif" — use png, jpg, or webp.`) `--json` (**since CLI 1.21.0**) returns the full updated scrap object.
 - `trawl upgrade [--check] [--json]` — self-update the CLI itself (**since @trawlme/cli 3.0.0**; replaced the old top-level `trawl update`, which is now `trawl scraps update <id>` for a scrap). Compares the installed version to npm's `latest` and, with no flags, shells out to `npm install -g @trawlme/cli@latest`. `--check` only reports whether an update is available (never installs) and exits `1` when one is — a script-friendly gate. `--json` emits `{ package, current, latest, upToDate, upgraded }` on every SUCCESSFUL path (up-to-date, `--check`, or a completed install) instead of the human-readable lines. An install failure (missing `npm`, `EACCES` on the global prefix) prints the manual fallback command and exits `1`; under `--json` the failure emits the error envelope `{"error":{"message":"upgrade failed: …","kind":"upgrade_failed"}}` INSTEAD of the success object — automation must branch on the presence of `error`.
 - `trawl logout` — clear stored credentials
+- `trawl orgs current` — show the current organization (session JWT only, not an API key)
+- `trawl orgs switch <id>` — switch it, for the web app too (session JWT only; `trawl orgs` lists the ids)
+- `trawl spec --json` — the full, current list of commands and flags, plus exit codes and error kinds
 - `trawl skills list/install/uninstall/update` — manage the bundled Claude Code skills (this package)
 - `trawl telemetry` — inspect/toggle usage telemetry (`TRAWL_TELEMETRY=0` / `DO_NOT_TRACK=1` env overrides also work)
 
@@ -330,7 +339,7 @@ Scrap object shape:
 
 There is **no `lastRun` field** — that never existed. Last-run status/timing/error all derive from `history[0]` (newest first). Newer servers also send the same array as `runs` — read `runs ?? history`. The embedded row shape differs by command:
 - `trawl scraps get <id>` — up to 100 rows, each with `status`, `statusDetail`, `time`, `proxyTier`, `failureKind`, `blockType`, `createdAt`
-- `trawl scraps list` — only the single newest row per scrap, with just `status` / `statusDetail` / `createdAt` (no `time`/`proxyTier`/`failureKind`/`blockType` — those come back `undefined`, not `null`); fetch `get <id>` if you need the triage fields
+- `trawl scraps list` — only each scrap's newest row, with just `status` / `statusDetail` / `createdAt` (no `time`/`proxyTier`/`failureKind`/`blockType` — those come back `undefined`, not `null`); fetch `get <id>` if you need the triage fields
 - `status` — tri-state: `true` (success) / `false` (failure) / `null` (in-flight, no result yet)
 - `statusDetail` — `'success' | 'error' | 'empty' | 'regression' | null` — the fine-grained outcome (`empty` = ran clean but returned 0 items; `regression` = item count dropped sharply vs. history)
 - `proxyTier` / `failureKind` / `blockType` — owner-safe triage fields (not stripped like the admin-only proxy vendor/cost internals), present on `get`'s rows (and therefore on `history`, which reads the same endpoint); never on `list`'s rows. Servers released before mid-July 2026 leave them blank — `run-info <hid>` is always authoritative
@@ -357,7 +366,7 @@ Every command uses these exit codes — check `$?` instead of parsing stderr tex
 | Code | Meaning |
 |---|---|
 | `0` | success |
-| `1` | unmapped API error (HTTP status other than 401/404) or an unhandled bug — also `scraps data`'s "last run failed" (kind `run_failed`) and "run in progress" (kind `in_progress`) states, and a refused tier override (kind `unknown`) |
+| `1` | unmapped API error (HTTP status other than 401/404) or an unhandled bug — also `scraps data`'s "last run failed" (kind `run_failed`) and "run in progress" (kind `in_progress`) states, and a refused tier override (kind `refused`) |
 | `2` | usage error — invalid flag/value or malformed input (bad ObjectId, invalid `--tier` value, malformed `-p` JSON, missing file, `--limit`+`--page` conflict, a non-numeric `--limit`/`--page` value, an unsupported `banner -f` file extension) **and commander parse errors** (unknown option/command, missing required arg) |
 | `3` | auth error — server **401** (token expired/invalid) **or no stored token at all**  |
 | `4` | not found — 404, or (for `scraps data`) never-ran / retention-aged-out, or (for `scraps snapshot -o <file>` without `--json`) never-ran |
@@ -382,7 +391,7 @@ A local auth failure (no token / expired-token check with no HTTP round trip —
 {"error":{"message":"Not logged in. Run: trawl login","kind":"auth"}}
 ```
 
-`kind` is one of `auth` / `not_found` / `api` / `network` / `usage` / `unknown`, plus `run_failed` and `in_progress` (both `scraps data`-specific, not part of the shared classifier). `status` is only present for real HTTP-backed errors.
+`kind` is one of `auth` / `not_found` / `api` / `network` / `usage` / `refused` (the action was refused, for example a tier override) / `unknown`, plus `run_failed` and `in_progress` (both `scraps data`-specific) and `upgrade_failed` (`trawl upgrade`). Every envelope also carries `retryable`: `true` means the same command can work later (`network`, `in_progress`, HTTP 429). After a timeout on `create`, `run` or `trigger`, the work may already be done: look at `trawl list` or `trawl runs <id>` before you send it again, each one is billed. `status` is only present for real HTTP-backed errors.
 
 Commander-level parse errors (unknown flag, missing required arg) **also** emit the envelope — `{"error":{"message":"...","kind":"usage"}}` (no `status` field) — whenever `--json` appears anywhere on the command line (scanned from raw argv, since parsing fails before any command's own `--json` flag can be read). Exit code `2`. That argv scan stops at the first bare `--` (end-of-options): `scraps list -- --json` no longer triggers the envelope, because everything after a literal `--` is a positional argument to commander, not a flag — even one that reads `--json`.
 

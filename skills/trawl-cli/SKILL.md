@@ -112,7 +112,7 @@ trawl scraps data <id> --json              # last run output (the scraped data)
 | Item count regressed vs baseline (`statusDetail: 'regression'`) | the **real, non-empty items** on stdout, exit `0` — plus a stderr warning pointing at `trawl scraps doctor <id>` for diagnosis. The write persisted before the regression was flagged, so treating it as a failure would hide genuine data behind a false negative |
 | Scrap has never run | error, exit `4`, kind `not_found` — "Run it first... or pass --fresh" |
 | Last run failed (`status: false`, not `empty`, not `regression`) | error, exit `1`, kind `run_failed` — points to `--errors` |
-| Rows no longer kept. Trawl keeps the rows of a scrap's last successful run, and what its last two failed or short runs returned; an older run keeps its status, date and row count, but its `data` is `null` — **including an aged-out regression row**, which gets this same envelope instead of fabricated items | error, exit `4`, kind `not_found` |
+| Rows no longer kept. Trawl keeps the rows of a scrap's last successful run, and what its last two failed, empty or short (`regression`) runs returned; an older run keeps its status, date and row count, but its `data` is `null` — **including an aged-out regression row**, which gets this same envelope instead of fabricated items | error, exit `4`, kind `not_found` |
 
 Never assume "no data" from an empty result without checking the exit code and `kind`.
 
@@ -146,9 +146,9 @@ trawl scraps update <id> --alert ops@example.com # email on failure
 trawl scraps update <id> --no-alert              # disable alerts
 trawl scraps update <id> --autofix               # enable AI Fix (auto-repair on failure) — @trawlme/cli@1.11.0+
 trawl scraps update <id> --no-autofix            # disable AI Fix
-trawl scraps update <id> --digest                # AI summary email on
+trawl scraps update <id> --digest                # AI summary email on — uses AI balance on each summary; needs a prompt and a recipient (recipient: web app)
 trawl scraps update <id> --no-digest             # AI summary email off
-trawl scraps update <id> --digest-mode changes_only         # latest | changes | changes_only (no email when nothing changed)
+trawl scraps update <id> --digest-mode changes_only         # latest | changes | changes_only (no summary when nothing changed)
 trawl scraps update <id> --digest-prompt "<text>"           # prompt of the summary (empty string clears it)
 trawl scraps update <id> -p '[{"TRAWL.page":"2"}]'          # scenarios: JSON array of param sets, e.g. [{"TRAWL.<name>":"<value>"}]
 trawl scraps update <id> --params-file ./params.json        # scenarios from a file (same array shape)
@@ -391,7 +391,7 @@ A local auth failure (no token / expired-token check with no HTTP round trip —
 {"error":{"message":"Not logged in. Run: trawl login","kind":"auth"}}
 ```
 
-`kind` is one of `auth` / `not_found` / `api` / `network` / `usage` / `refused` (the action was refused, for example a tier override) / `unknown`, plus `run_failed` and `in_progress` (both `scraps data`-specific) and `upgrade_failed` (`trawl upgrade`). Every envelope also carries `retryable`: `true` means the same command can work later (`network`, `in_progress`, HTTP 429). `status` is only present for real HTTP-backed errors.
+`kind` is one of `auth` / `not_found` / `api` / `network` / `usage` / `refused` (the action was refused, for example a tier override) / `unknown`, plus `run_failed` and `in_progress` (both `scraps data`-specific) and `upgrade_failed` (`trawl upgrade`). Every envelope also carries `retryable`: `true` means the same command can work later (`network`, `in_progress`, HTTP 429). After a timeout on `create`, `run` or `trigger`, the work may already be done: look at `trawl list` or `trawl runs <id>` before you send it again, each one is billed. `status` is only present for real HTTP-backed errors.
 
 Commander-level parse errors (unknown flag, missing required arg) **also** emit the envelope — `{"error":{"message":"...","kind":"usage"}}` (no `status` field) — whenever `--json` appears anywhere on the command line (scanned from raw argv, since parsing fails before any command's own `--json` flag can be read). Exit code `2`. That argv scan stops at the first bare `--` (end-of-options): `scraps list -- --json` no longer triggers the envelope, because everything after a literal `--` is a positional argument to commander, not a flag — even one that reads `--json`.
 

@@ -391,7 +391,7 @@ A local auth failure (no token / expired-token check with no HTTP round trip —
 {"error":{"message":"Not logged in. Run: trawl login","kind":"auth"}}
 ```
 
-`kind` is one of `auth` / `not_found` / `api` / `network` / `usage` / `refused` (the server said no, for example to a tier) / `unknown`, plus `run_failed` and `in_progress` (both `scraps data`-specific) and `upgrade_failed` (`trawl upgrade`). Every envelope also carries `retryable`: `true` means the same command can work later (`network`, `in_progress`, HTTP 429). `status` is only present for real HTTP-backed errors.
+`kind` is one of `auth` / `not_found` / `api` / `network` / `usage` / `refused` (the action was refused, for example a tier override) / `unknown`, plus `run_failed` and `in_progress` (both `scraps data`-specific) and `upgrade_failed` (`trawl upgrade`). Every envelope also carries `retryable`: `true` means the same command can work later (`network`, `in_progress`, HTTP 429). `status` is only present for real HTTP-backed errors.
 
 Commander-level parse errors (unknown flag, missing required arg) **also** emit the envelope — `{"error":{"message":"...","kind":"usage"}}` (no `status` field) — whenever `--json` appears anywhere on the command line (scanned from raw argv, since parsing fails before any command's own `--json` flag can be read). Exit code `2`. That argv scan stops at the first bare `--` (end-of-options): `scraps list -- --json` no longer triggers the envelope, because everything after a literal `--` is a positional argument to commander, not a flag — even one that reads `--json`.
 

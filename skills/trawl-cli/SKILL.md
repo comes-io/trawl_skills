@@ -149,7 +149,7 @@ trawl scraps update <id> --no-autofix            # disable AI Fix
 trawl scraps update <id> --digest                # AI summary email on
 trawl scraps update <id> --no-digest             # AI summary email off
 trawl scraps update <id> --digest-mode changes_only         # latest | changes | changes_only (no email when nothing changed)
-trawl scraps update <id> --digest-prompt "<text>"           # what the summary should focus on (empty string clears it)
+trawl scraps update <id> --digest-prompt "<text>"           # prompt of the summary (empty string clears it)
 trawl scraps update <id> -p '[{"TRAWL.page":"2"}]'          # scenarios: JSON array of param sets, e.g. [{"TRAWL.<name>":"<value>"}]
 trawl scraps update <id> --params-file ./params.json        # scenarios from a file (same array shape)
 trawl scraps update <id> --tier tier2                       # request a proxy tier
@@ -164,7 +164,7 @@ trawl scraps update <id> --tier tier2 --json                # full scrap JSON, o
 - Params stored on a scrap (`-p` / `--params-file`) are **scenarios**: an array of param sets. Each scheduled, dashboard or `trawl run` run picks **one set at random** — never "the last saved set". Put everything a run needs in each set; sets are alternatives, not additions.
 - To run with your own values instead, use `trawl trigger <id> --param key=value` (repeatable). It is a one-off run: the stored scenarios are left untouched. **Since CLI 3.15.0.**
 - Rules: the first stored set defines the schema. Keys are that set's keys, `TRAWL.` prefix optional. Values are typed like the stored value: number, `true`/`false`, or string. Every key is required; blank values and unknown, duplicate or wrongly typed keys are refused with exit 2 (a number error says `must be a number`, a boolean one `must be true or false`; unknown or missing keys list the expected keys). Works with `--wait`, `--watch` and the async default.
-- A scrap without stored params takes no `--param`. Without `--param`, one stored set is picked at random, like `trawl run` (CLI 4.0.8+). With an API key that lacks `trawl:scraps:read`, the CLI cannot read the sets and the run is refused (422): use a key that has this scope.
+- A scrap without stored params takes no `--param`. On a scrap with stored params, without `--param`, one set is picked at random, like `trawl run` (CLI 4.0.8+). With an API key that lacks `trawl:scraps:read`, the CLI cannot read the sets and the run is refused (422): use a key that has this scope.
 - `--param` reads the scrap first, so an API key needs `trawl:scraps:read` besides `trawl:scraps:run`. On a scrap without a cron, `trigger` prints a stderr warning that nothing runs it unattended.
 
 ### Proxy tiers
@@ -339,7 +339,7 @@ Scrap object shape:
 
 There is **no `lastRun` field** — that never existed. Last-run status/timing/error all derive from `history[0]` (newest first). Newer servers also send the same array as `runs` — read `runs ?? history`. The embedded row shape differs by command:
 - `trawl scraps get <id>` — up to 100 rows, each with `status`, `statusDetail`, `time`, `proxyTier`, `failureKind`, `blockType`, `createdAt`
-- `trawl scraps list` — only the single newest row per scrap, with just `status` / `statusDetail` / `createdAt` (no `time`/`proxyTier`/`failureKind`/`blockType` — those come back `undefined`, not `null`); fetch `get <id>` if you need the triage fields
+- `trawl scraps list` — only each scrap's newest row, with just `status` / `statusDetail` / `createdAt` (no `time`/`proxyTier`/`failureKind`/`blockType` — those come back `undefined`, not `null`); fetch `get <id>` if you need the triage fields
 - `status` — tri-state: `true` (success) / `false` (failure) / `null` (in-flight, no result yet)
 - `statusDetail` — `'success' | 'error' | 'empty' | 'regression' | null` — the fine-grained outcome (`empty` = ran clean but returned 0 items; `regression` = item count dropped sharply vs. history)
 - `proxyTier` / `failureKind` / `blockType` — owner-safe triage fields (not stripped like the admin-only proxy vendor/cost internals), present on `get`'s rows (and therefore on `history`, which reads the same endpoint); never on `list`'s rows. Servers released before mid-July 2026 leave them blank — `run-info <hid>` is always authoritative
